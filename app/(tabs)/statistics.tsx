@@ -1,15 +1,46 @@
 // app/(tabs)/statistics.tsx
 
-import { useMemo } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useEffect, useMemo, useState } from "react";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import StatBar from "@/components/stat-bar";
 import { useStudents } from "@/context/students-context";
+import { LAST_OPENED_KEY, clearStudentStorage } from "@/context/students-storage";
 
 const BAR_COLOURS = ["#0D9488", "#185FA5", "#7C3AED", "#F59E0B", "#EF4444", "#059669"];
 
 export default function Statistics() {
-    const { students } = useStudents();
+    const { students, dispatch } = useStudents();
+
+    // Exercise 3: read the stored timestamp once, when this screen mounts
+    const [lastOpened, setLastOpened] = useState<string | null>(null);
+    useEffect(() => {
+        AsyncStorage.getItem(LAST_OPENED_KEY)
+            .then((iso) => setLastOpened(iso ? new Date(iso).toLocaleString() : null))
+            .catch((err) => console.error("AsyncStorage last-opened read error:", err));
+    }, []);
+
+    // Exercise 1: confirm, wipe storage, then reset the in-memory list
+    const handleClearStorage = () => {
+        Alert.alert("Clear all data?", "This deletes every saved student and restores the default list.", [
+            { text: "Cancel", style: "cancel" },
+            {
+                text: "Clear",
+                style: "destructive",
+                onPress: async () => {
+                    try {
+                        // await first, so storage is empty before RESET triggers the save effect
+                        await clearStudentStorage();
+                        dispatch({ type: "RESET" });
+                    } catch (err) {
+                        console.error("AsyncStorage clear error:", err);
+                        Alert.alert("Error", "Could not clear storage.");
+                    }
+                },
+            },
+        ]);
+    };
 
     // Derived value 1: department breakdown
     // Only recomputes when students changes.
@@ -64,6 +95,14 @@ export default function Statistics() {
                         </View>
                     ))}
                 </View>
+
+                <Text style={styles.sectionTitle}>Storage</Text>
+                <View style={styles.card}>
+                    <Text style={styles.lastOpened}>Last opened: {lastOpened ?? "—"}</Text>
+                    <Pressable style={styles.clearButton} onPress={handleClearStorage}>
+                        <Text style={styles.clearButtonText}>Clear Storage</Text>
+                    </Pressable>
+                </View>
             </ScrollView>
         </SafeAreaView>
     );
@@ -99,4 +138,7 @@ const styles = StyleSheet.create({
     rank: { fontSize: 14, fontWeight: "700", color: "#0D9488", width: 32 },
     skillName: { flex: 1, fontSize: 14, color: "#334155" },
     skillCount: { fontSize: 12, color: "#94A3B8" },
+    lastOpened: { fontSize: 13, color: "#64748B", marginBottom: 12 },
+    clearButton: { backgroundColor: "#EF4444", borderRadius: 10, paddingVertical: 12, alignItems: "center" },
+    clearButtonText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
 });
