@@ -2,10 +2,13 @@
 
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, Button, Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import { useStudents } from "../context/students-context";
 import { Student } from "../data/students";
 import FormField from "./form-field";
+
+import * as Location from "expo-location";
+
 
 // Shape of the form's own state — note skillsText is a single
 // string here; it gets split into an array only on submit.
@@ -15,6 +18,7 @@ interface FormData {
     department: string;
     bio: string;
     skillsText: string;
+    city: string;
 }
 
 interface FormErrors {
@@ -23,6 +27,54 @@ interface FormErrors {
     department?: string;
     bio?: string;
 }
+
+
+interface LocationFieldProps {
+    value: string;
+    onChange: (city: string) => void;
+}
+
+export function LocationField({ value, onChange }: LocationFieldProps) {
+    const [loading, setLoading] = useState(false);
+    const [status, setStatus] = useState<string | null>(null); // UI message only, not form data
+
+    const fetchLocation = async () => {
+        setLoading(true);
+        setStatus(null);
+        try {
+            const { status } = await Location.requestForegroundPermissionsAsync();
+            if (status !== "granted") {
+                setStatus("Permission denied. You can type your city instead.");
+                return;
+            }
+            const loc = await Location.getCurrentPositionAsync({
+                accuracy: Location.Accuracy.Balanced,
+            });
+            const [place] = await Location.reverseGeocodeAsync(loc.coords);
+            if (place?.city) onChange(place.city);
+            else setStatus("Couldn't detect your city.");
+        } catch {
+            setStatus("Couldn't get your location.");
+        } finally {
+            setLoading(false); // always runs, even on error
+        }
+    };
+
+    return (
+        <>
+            <FormField
+                label="City"
+                value={value}
+                onChangeText={onChange} // still editable by hand
+                placeholder="e.g. Dhaka"
+            />
+            <Button title={loading ? "Fetching..." : "Use My Location"} onPress={fetchLocation} disabled={loading} />
+            {status && <Text style={styles.status}>{status}</Text>}
+        </>
+    );
+}
+
+
 
 // Validation logic — pure function, easy to test and reason about
 function validateForm(data: FormData): FormErrors {
@@ -69,6 +121,7 @@ export default function AddStudentForm() {
         department: "",
         bio: "",
         skillsText: "",
+        city: "",
     });
 
     // Separate state — unrelated to form field values
@@ -146,6 +199,7 @@ export default function AddStudentForm() {
                     .map((s) => s.trim())
                     .filter((s) => s.length > 0),
                 avatarUrl: "https://i.pravatar.cc/150?u=" + Date.now(),
+                city: formData.city.trim() || undefined,
             };
 
             setIsSubmitting(false);
@@ -214,6 +268,8 @@ export default function AddStudentForm() {
                 autoCapitalize="none"
             />
 
+            <LocationField value={formData.city} onChange={(city) => updateField("city", city)} />
+
             <Pressable style={[styles.button, !isFormValid && styles.buttonDisabled]} onPress={handleSubmitPress} disabled={!isFormValid || isSubmitting}>
                 {isSubmitting ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>Join Directory</Text>}
             </Pressable>
@@ -233,6 +289,7 @@ const styles = StyleSheet.create({
         marginTop: 8,
         marginBottom: 32,
     },
+    status: { fontSize: 12, color: "#64748B", marginTop: 6 },
     buttonDisabled: {
         backgroundColor: "#CBD5E1",
     },

@@ -8,6 +8,7 @@ export interface Student {
     bio: string;
     skills: string[];
     avatarUrl: string;
+    city?: string;
 }
 
 export const STUDENTS: Student[] = [
