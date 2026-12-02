@@ -1,10 +1,10 @@
-import { router } from "expo-router";
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import SearchBar from "@/components/search-bar";
 import StudentItem from "@/components/student-item";
 import { Student } from "@/data/students";
-import { SafeAreaView } from "react-native-safe-area-context";
-import SearchBar from "@/components/search-bar";
+import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 // NEW: import the StudentDetail component to show student details when selected
 import StudentDetail from "@/components/student-detail";
 // NEW (Week 5): read the student list from the global context
@@ -31,7 +31,7 @@ export default function HomeScreen() {
     const debouncedQuery = useDebounce(query, 300);
 
     // NEW (Week 5): read students directly from the global context
-    const { students } = useStudents();
+    const { students, isLoading } = useStudents();
 
     // NEW: State 2: the currently selected student (null = none selected)
     const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
@@ -59,6 +59,14 @@ export default function HomeScreen() {
             );
         });
     }, [students, debouncedQuery]);
+
+    if (isLoading) {
+        return (
+            <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+                <ActivityIndicator size="large" color="#0D9488" />
+            </View>
+        );
+    }
 
     return (
         // View is the container that contains the list of students.
